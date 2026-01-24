@@ -2,6 +2,7 @@ package main
 
 import (
 	"chess-api/api"
+	"chess-api/middleware"
 	"log"
 	"net/http"
 
@@ -10,6 +11,8 @@ import (
 
 func main() {
 	router := gin.Default()
+
+	router.Use(middleware.ErrorHandler())
 
 	router.GET("/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{

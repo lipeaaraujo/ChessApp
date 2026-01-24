@@ -2,6 +2,8 @@ package api
 
 import (
 	"chess-api/db"
+	"chess-api/error"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -18,32 +20,36 @@ func InsertUser(c *gin.Context) {
 	var newUser user
 
 	if err := c.BindJSON(&newUser); err != nil {
-		c.JSON(http.StatusBadRequest, Response{
-			Success: false,
-			Error:   err.Error(),
-			Message: "Failed to bind user JSON.",
-		})
+		c.Error(error.NewHttpError(err, http.StatusBadRequest, "Invalid Request Body"))
 		return
 	}
 
 	if newUser.Email == "" || newUser.Username == "" || newUser.Pwd == "" {
-		c.JSON(http.StatusBadRequest, Response{
-			Success: false,
-			Error:   "Missing required fields.",
-			Message: "Missing required fields (name, email, pwd).",
-		})
+		err := errors.New("missing required fields")
+		c.Error(error.NewHttpError(err, http.StatusBadRequest, "Missing required fields (name, email, pwd)"))
 		return
 	}
 
 	dbConn, err := db.CreateConnection()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, Response{
-			Success: false,
-			Error:   err.Error(),
-			Message: "Failed to connect to database",
-		})
+		c.Error(error.NewDBConnectionError(err))
 		return
 	}
+
+	statement, err := dbConn.Prepare("insert into users (email, username, password) values ($1, $2, $3) returning id")
+	if err != nil {
+		c.Error(error.NewPrepareSQLStatementError(err))
+		return
+	}
+
+	var insertedId string
+	err = statement.QueryRow(newUser.Email, newUser.Username, newUser.Pwd).Scan(&insertedId)
+	if err != nil {
+		c.Error(error.NewExecSQLStatementError(err))
+		return
+	}
+
+	newUser.Id = insertedId
 
 	c.JSON(http.StatusOK, Response{
 		Code:    http.StatusOK,
