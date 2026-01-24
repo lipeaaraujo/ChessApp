@@ -1,6 +1,7 @@
 package main
 
 import (
+	"chess-api/api"
 	"log"
 	"net/http"
 
@@ -15,6 +16,7 @@ func main() {
 			"message": "pong",
 		})
 	})
+	router.POST("/users", api.InsertUser)
 
 	err := router.Run("localhost:4000")
 	if err != nil {
